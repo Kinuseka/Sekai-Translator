@@ -1,0 +1,1895 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sekai Translator GUI</title>
+    <style>
+      :root {
+        --bg: #f4f6fb;
+        --panel: #ffffff;
+        --panel-2: #f7f8fc;
+        --text: #1d2433;
+        --muted: #5b6477;
+        --border: #d8deea;
+        --primary: #3856e8;
+        --primary-2: #2f49c7;
+        --ok: #1f8b4c;
+      }
+
+      html[data-theme="dark"] {
+        --bg: #0f1420;
+        --panel: #161d2b;
+        --panel-2: #1b2334;
+        --text: #e9edf8;
+        --muted: #a6b0c6;
+        --border: #2a3550;
+        --primary: #6f8dff;
+        --primary-2: #5b78ee;
+        --ok: #39c777;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      .shell {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 22px 18px 36px;
+      }
+
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+
+      .title { margin: 0; font-size: 26px; }
+      .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+      .theme-toggle {
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
+        padding: 8px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 14px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 8px 20px rgba(10, 16, 30, 0.08);
+        overflow: hidden;
+      }
+
+      .card h2 {
+        margin: 0;
+        font-size: 16px;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel-2);
+      }
+
+      .card-body { padding: 14px; }
+
+      .group {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+
+      .group legend {
+        padding: 0 8px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .legend-with-help {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .help-trigger {
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .help-trigger:hover,
+      .help-trigger:focus-visible {
+        color: var(--primary);
+        border-color: var(--primary);
+        outline: none;
+      }
+
+      .help-dialog {
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+        background: rgba(8, 12, 20, 0.55);
+      }
+
+      .help-dialog.open {
+        display: flex;
+      }
+
+      .help-dialog-panel {
+        width: min(720px, 100%);
+        max-height: min(85vh, 900px);
+        overflow: auto;
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: 0 16px 40px rgba(10, 16, 30, 0.22);
+      }
+
+      .help-dialog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel-2);
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+
+      .help-dialog-header h3 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .help-dialog-close {
+        width: auto;
+        margin: 0;
+        padding: 7px 12px;
+        cursor: pointer;
+      }
+
+      .help-dialog-body {
+        padding: 16px;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .help-dialog-body p {
+        margin: 0 0 12px;
+        color: var(--muted);
+      }
+
+      .help-param {
+        margin-bottom: 16px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .help-param:last-child {
+        margin-bottom: 0;
+        padding-bottom: 0;
+        border-bottom: none;
+      }
+
+      .help-param h4 {
+        margin: 0 0 6px;
+        font-size: 14px;
+        color: var(--text);
+      }
+
+      .help-param .meta {
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .help-param ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+      }
+
+      .help-param li {
+        margin-bottom: 4px;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .row + .row { margin-top: 10px; }
+
+      label {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      input, select, textarea, button {
+        width: 100%;
+        margin-top: 6px;
+        padding: 9px 10px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
+      }
+
+      input[type="file"] { padding: 7px; }
+
+      .field-label {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .checkbox-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 6px;
+      }
+
+      .checkbox-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--panel);
+        color: var(--text);
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      .checkbox-item input[type="checkbox"] {
+        width: auto;
+        margin: 0;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      .span-2 { grid-column: 1 / -1; }
+
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .btn-primary {
+        border: none;
+        background: var(--primary);
+        color: #ffffff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .btn-primary:hover { background: var(--primary-2); }
+
+      .status {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .status.ok { color: var(--ok); }
+
+      textarea {
+        min-height: 560px;
+        font-family: Consolas, "Courier New", monospace;
+        resize: vertical;
+      }
+
+      .hint {
+        margin: 0 0 10px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .pipeline-visual {
+        margin-top: 14px;
+        border-top: 1px solid var(--border);
+        padding-top: 14px;
+      }
+
+      .pipeline-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .preview-wrap {
+        position: relative;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--panel-2);
+        min-height: 200px;
+        overflow: auto;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 8px;
+      }
+
+      .preview-frame {
+        position: relative;
+        max-width: 100%;
+        line-height: 0;
+      }
+
+      .preview-wrap img {
+        display: block;
+        max-width: 100%;
+        max-height: min(65vh, 820px);
+        width: auto;
+        height: auto;
+        object-fit: contain;
+      }
+
+      .preview-frame.zoomable,
+      .preview-wrap > img.zoomable {
+        cursor: zoom-in;
+      }
+
+      .preview-hint {
+        margin: 0 0 6px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .overlay-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .legend-item::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 2px solid transparent;
+      }
+
+      .legend-bbox::before {
+        border-color: #ff9f43;
+        background: rgba(255, 159, 67, 0.14);
+      }
+
+      .legend-bubble::before {
+        border-color: #20c997;
+        background: rgba(32, 201, 151, 0.18);
+      }
+
+      .legend-text-mask::before {
+        border-color: #7c4dff;
+        background: rgba(124, 77, 255, 0.2);
+      }
+
+      .legend-text-type-bubble::before {
+        border-color: #4fc3f7;
+        background: rgba(79, 195, 247, 0.18);
+        border-style: dashed;
+      }
+
+      .legend-text-type-in-bubble::before {
+        border-color: #f06292;
+        background: rgba(240, 98, 146, 0.18);
+        border-style: dashed;
+      }
+
+      .legend-text-type-free::before {
+        border-color: #ffca28;
+        background: rgba(255, 202, 40, 0.2);
+        border-style: dashed;
+      }
+
+      .image-viewer {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: none;
+        flex-direction: column;
+        background: rgba(8, 12, 20, 0.92);
+      }
+
+      .image-viewer.open {
+        display: flex;
+      }
+
+      .image-viewer-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        color: #e9edf8;
+        flex-shrink: 0;
+      }
+
+      .image-viewer-toolbar .viewer-title {
+        flex: 1;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .image-viewer-toolbar button {
+        width: auto;
+        margin: 0;
+        padding: 7px 12px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+        color: #e9edf8;
+        cursor: pointer;
+      }
+
+      .image-viewer-toolbar button:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .image-viewer-stage {
+        flex: 1;
+        overflow: hidden;
+        position: relative;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      .image-viewer-stage.dragging {
+        cursor: grabbing;
+      }
+
+      .image-viewer-content {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform-origin: center center;
+        line-height: 0;
+      }
+
+      .image-viewer-content img {
+        display: block;
+        max-width: none;
+        max-height: none;
+        width: auto;
+        height: auto;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+
+      .image-viewer-content .viewer-frame {
+        position: relative;
+        line-height: 0;
+      }
+
+      .image-viewer-content .viewer-frame canvas {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      #overlay-canvas {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      .empty-preview {
+        position: absolute;
+        inset: 0;
+        padding: 18px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .stage-list {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .stage-item {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--panel-2);
+        padding: 8px;
+      }
+
+      .stage-name {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .stage-time {
+        font-weight: 600;
+        font-size: 13px;
+      }
+
+      .region-list {
+        display: grid;
+        gap: 8px;
+        max-height: 210px;
+        overflow: auto;
+      }
+
+      .region-item {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px;
+        background: var(--panel-2);
+        font-size: 12px;
+      }
+
+      .region-item .meta {
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .region-item .src,
+      .region-item .trg {
+        margin: 2px 0;
+        white-space: pre-wrap;
+      }
+
+      .region-item .trg { font-weight: 600; }
+      .token-usage {
+        margin-top: 10px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      @media (max-width: 980px) {
+        .layout { grid-template-columns: 1fr; }
+        textarea { min-height: 280px; }
+        .stage-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="toolbar">
+        <div>
+          <h1 class="title">Sekai Translator Test GUI</h1>
+          <p class="subtitle">Cleaner testing console with profile and provider overrides.</p>
+        </div>
+        <button id="theme-toggle" class="theme-toggle" type="button">Toggle Dark Mode</button>
+      </div>
+
+      <div class="layout">
+        <div class="card">
+          <h2>Pipeline Request</h2>
+          <div class="card-body">
+            <form id="translate-form">
+              <fieldset class="group">
+                <legend>Image and Profile</legend>
+                <div class="row">
+                  <label>Image File
+                    <input type="file" name="file" accept="image/*" required />
+                  </label>
+                  <label>Profile
+                    <select name="profile" id="profile">
+                      {% for profile in profiles %}
+                      <option value="{{ profile.name }}">{{ profile.name }} - {{ profile.description }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                </div>
+                <div class="row">
+                  <div class="span-2">
+                    <span class="field-label">Mixed Detector Selection</span>
+                    <p class="hint">Leave all unchecked to use the selected profile defaults.</p>
+                    <div class="checkbox-group" id="detector-backends">
+                      {% for backend in available_backends %}
+                      <label class="checkbox-item">
+                        <input type="checkbox" name="detector_backends" value="{{ backend }}" />
+                        <span>{{ backend }}</span>
+                      </label>
+                      {% endfor %}
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <label>Detector Execution Mode
+                    <select name="detector_execution_mode">
+                      <option value="" selected>Use profile default</option>
+                      <option value="single">single</option>
+                      <option value="mixed">mixed (cascade)</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset class="group">
+                <legend class="legend-with-help">
+                  Core Parameters
+                  <button
+                    type="button"
+                    id="core-params-help"
+                    class="help-trigger"
+                    aria-label="Core Parameters guide"
+                    title="Open Core Parameters guide"
+                  >?</button>
+                </legend>
+                <div class="row">
+                  <label>Confidence
+                    <input type="number" name="confidence" step="0.01" value="0.2" />
+                  </label>
+                  <label>IoU
+                    <input type="number" name="iou" step="0.01" value="0.5" />
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Crop Padding
+                    <input type="number" name="crop_padding" value="4" />
+                  </label>
+                  <label>Batch Size
+                    <input type="number" name="batch_size" value="8" />
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Temperature
+                    <input type="number" name="openai_temperature" step="0.1" value="0.2" />
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Source Language
+                    <select name="source_language">
+                      <option value="AUTO" selected>AUTO</option>
+                      <option value="Japanese">Japanese</option>
+                      <option value="Chinese">Chinese</option>
+                      <option value="Korean">Korean</option>
+                    </select>
+                  </label>
+                  <label>Destination Language
+                    <select name="destination_language">
+                      <option value="English" selected>English (Default)</option>
+                      <option value="Spanish">Spanish</option>
+                      <option value="Filipino">Filipino</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Multi-suggest
+                    <select name="multi_suggest">
+                      <option value="Off" selected>Off</option>
+                      <option value="2">2 suggestions</option>
+                      <option value="3">3 suggestions</option>
+                      <option value="4">4 suggestions</option>
+                    </select>
+                  </label>
+                  <label>Reading Order
+                    <select name="reading_order">
+                      <option value="Auto" selected>Auto (RTL for JP/ZH/KR)</option>
+                      <option value="RTL">RTL Top Down (Manga)</option>
+                      <option value="LTR">Left to Right</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Inpainting
+                    <select name="enable_inpaint">
+                      <option value="" selected>Use server default</option>
+                      <option value="on">On</option>
+                      <option value="off">Off</option>
+                    </select>
+                  </label>
+                  <label>CTD Mask Mode
+                    <select name="ctd_mask_mode">
+                      <option value="refine">Refined local contour</option>
+                      <option value="koharu_threshold_dilate" selected>Koharu-style threshold+dilate (default)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Inpaint Mask Padding
+                    <input type="number" name="inpaint_mask_padding" min="0" placeholder="Use server default" />
+                  </label>
+                </div>
+                <div class="row">
+                  <label>CTD Block Image Size
+                    <input
+                      type="number"
+                      name="ctd_block_imgsz"
+                      min="320"
+                      step="1"
+                      placeholder="Use server default (1536)"
+                    />
+                  </label>
+                  <label>CTD Mask Merge Binary Threshold
+                    <input
+                      type="number"
+                      name="ctd_mask_merge_binary_thresh"
+                      min="0"
+                      max="255"
+                      step="1"
+                      placeholder="Use server default (40)"
+                    />
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Font/Color Style Inference
+                    <select name="infer_text_style">
+                      <option value="" selected>Use server default</option>
+                      <option value="on">On</option>
+                      <option value="off">Off</option>
+                    </select>
+                  </label>
+                  <label>Font Analysis Mode
+                    <select name="font_analysis_mode">
+                      <option value="" selected>Use server default</option>
+                      <option value="off">Off</option>
+                      <option value="heuristic">Heuristic</option>
+                      <option value="model">Model</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Parity Strict Mode
+                    <select name="parity_strict_mode">
+                      <option value="" selected>Use server default</option>
+                      <option value="on">Fail-fast</option>
+                      <option value="off">Tolerant fallback</option>
+                    </select>
+                  </label>
+                  <label>Mask Contract Mode
+                    <select name="mask_contract_mode">
+                      <option value="" selected>Use server default</option>
+                      <option value="legacy">Legacy</option>
+                      <option value="koharu_parity">Koharu parity</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Contour Contract Mode
+                    <select name="contour_contract_mode">
+                      <option value="" selected>Use server default</option>
+                      <option value="best_effort">Best effort</option>
+                      <option value="required_when_mask_present">Required when mask present</option>
+                    </select>
+                  </label>
+                  <label>Fill Background Boxes
+                    <select name="fill_background">
+                      <option value="" selected>Use server default</option>
+                      <option value="on">On</option>
+                      <option value="off">Off</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset class="group">
+                <legend>Per-Model Detector Tuning (optional)</legend>
+                <p class="hint">
+                  Leave blank to use global Confidence/IoU above. Set values per backend to tune each model independently.
+                </p>
+                {% for backend in available_backends %}
+                <div class="row">
+                  <label>{{ backend }} Confidence
+                    <input
+                      type="number"
+                      class="backend-confidence-override"
+                      data-backend="{{ backend }}"
+                      step="0.01"
+                      min="0"
+                      max="1"
+                      value="{% if backend == 'anime-text-yolo' %}0.20{% elif backend == 'comic-text-bubble-detector' %}0.50{% elif backend == 'comic-text-detector' %}0.40{% elif backend == 'PP-DocLayoutV3' %}0.25{% elif backend == 'speech-bubble-segmentation' %}0.25{% endif %}"
+                      placeholder="Use global confidence"
+                    />
+                  </label>
+                  <label>{{ backend }} IoU
+                    <input
+                      type="number"
+                      class="backend-iou-override"
+                      data-backend="{{ backend }}"
+                      step="0.01"
+                      min="0"
+                      max="1"
+                      value="{% if backend == 'anime-text-yolo' %}0.50{% elif backend == 'comic-text-bubble-detector' %}0.50{% elif backend == 'comic-text-detector' %}0.35{% elif backend == 'PP-DocLayoutV3' %}0.50{% elif backend == 'speech-bubble-segmentation' %}0.50{% endif %}"
+                      placeholder="Use global IoU"
+                    />
+                  </label>
+                </div>
+                {% endfor %}
+              </fieldset>
+
+              <fieldset class="group">
+                <legend>OpenAI Provider Overrides (optional)</legend>
+                <p class="hint">Leave blank to use `.env` defaults.</p>
+                <div class="row">
+                  <label>Model
+                    <input type="text" name="openai_model" placeholder="gpt-4.1-mini" />
+                  </label>
+                  <label>API Key
+                    <input type="password" name="openai_api_key" placeholder="sk-..." />
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Base URL
+                    <input type="text" name="openai_base_url" placeholder="https://.../v1" />
+                  </label>
+                </div>
+                <div class="row">
+                  <label>Organization
+                    <input type="text" name="openai_organization" />
+                  </label>
+                  <label>Project
+                    <input type="text" name="openai_project" />
+                  </label>
+                </div>
+              </fieldset>
+
+              <div class="actions">
+                <button class="btn-primary" type="submit">Run /v1/translate</button>
+                <span id="status" class="status">Idle</span>
+              </div>
+            </form>
+
+            <div class="pipeline-visual">
+              <h3>Pipeline Visualizer</h3>
+              <div class="pipeline-grid">
+                <p class="preview-hint">Click an image to zoom and pan. Scroll to zoom in the viewer; drag to pan.</p>
+                <div class="overlay-legend" aria-label="Detection overlay legend">
+                  <span class="legend-item legend-bbox">BBox</span>
+                  <span class="legend-item legend-bubble">Bubble contour</span>
+                  <span class="legend-item legend-text-mask">Text mask contour</span>
+                  <span class="legend-item legend-text-type-bubble">TextType: bubble (0)</span>
+                  <span class="legend-item legend-text-type-in-bubble">TextType: text_bubble (1)</span>
+                  <span class="legend-item legend-text-type-free">TextType: text_free (2)</span>
+                </div>
+                <div class="preview-wrap">
+                  <div class="preview-frame zoomable" id="preview-frame" title="Click to zoom">
+                    <img id="preview-image" alt="Upload preview" />
+                    <canvas id="overlay-canvas"></canvas>
+                  </div>
+                  <div id="preview-placeholder" class="empty-preview">
+                    Upload and run an image to see detection boxes and pipeline output visually.
+                  </div>
+                </div>
+
+                <div>
+                  <h4>Translated Output</h4>
+                  <div class="preview-wrap">
+                    <img id="translated-image" class="zoomable" alt="Translated output" title="Click to zoom" />
+                    <div id="translated-placeholder" class="empty-preview">
+                      Run translation to preview the rendered image with translated text.
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h4>Stage Timings</h4>
+                  <div id="stage-list" class="stage-list"></div>
+                  <div id="token-usage" class="token-usage"></div>
+                </div>
+
+                <div>
+                  <h4>Detected Regions (OCR -> Translation)</h4>
+                  <div id="region-list" class="region-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Response JSON</h2>
+          <div class="card-body">
+            <textarea id="result" readonly></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="core-params-help-dialog" class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="core-params-help-title" aria-hidden="true">
+      <div class="help-dialog-panel">
+        <div class="help-dialog-header">
+          <h3 id="core-params-help-title">Core Parameters Guide</h3>
+          <button type="button" id="core-params-help-close" class="help-dialog-close">Close</button>
+        </div>
+        <div class="help-dialog-body">
+          <p>
+            These settings tune detection, OCR, translation, and post-processing for each
+            <code>/v1/translate</code> request. Values map to <code>PipelineParams</code> in the API.
+            Server defaults come from <code>.env</code> when a field is left blank or set to
+            &ldquo;Use server default&rdquo;.
+          </p>
+
+          <section class="help-param">
+            <h4>Confidence</h4>
+            <p class="meta">Range: 0.0&ndash;1.0 &middot; Default: 0.2 &middot; Stage: detection</p>
+            <p>
+              Minimum detector score for a bounding box to be kept. Higher values return fewer,
+              more certain text regions; lower values catch faint or small text but may add noise.
+              Passed to YOLO-style backends (<code>anime-text-yolo</code>, <code>comic-text-detector</code>, etc.).
+            </p>
+            <ul>
+              <li>Increase when you see false-positive boxes on artwork or backgrounds.</li>
+              <li>Decrease when real dialogue is missed, especially small SFX or furigana.</li>
+            </ul>
+          </section>
+
+          <section class="help-param">
+            <h4>IoU</h4>
+            <p class="meta">Range: 0.0&ndash;1.0 &middot; Default: 0.5 &middot; Stage: detection</p>
+            <p>
+              Intersection-over-Union threshold for non-maximum suppression (NMS). When two boxes
+              overlap more than this ratio, the lower-confidence one is dropped. In mixed-detector
+              mode, IoU also governs fusion of overlapping candidates from multiple backends.
+            </p>
+            <ul>
+              <li>Higher IoU (e.g. 0.7) keeps more overlapping boxes &mdash; useful when detectors
+                disagree on tight clusters.</li>
+              <li>Lower IoU (e.g. 0.3) merges aggressively and reduces duplicate regions.</li>
+            </ul>
+          </section>
+
+          <section class="help-param">
+            <h4>Crop Padding</h4>
+            <p class="meta">Range: &ge; 0 pixels &middot; Default: 4 &middot; Stage: slice &rarr; OCR</p>
+            <p>
+              Extra pixels added around each detection box before cropping for OCR. Padding gives
+              <code>manga-ocr</code> context at bubble edges so characters are not clipped.
+            </p>
+            <ul>
+              <li>Too little padding can truncate glyphs at box borders.</li>
+              <li>Too much padding may pull in neighboring text from adjacent bubbles.</li>
+            </ul>
+          </section>
+
+          <section class="help-param">
+            <h4>Batch Size</h4>
+            <p class="meta">Range: &ge; 1 &middot; Default: 8 &middot; Stage: OCR</p>
+            <p>
+              Number of region crops processed per <code>manga-ocr</code> inference batch. Larger
+              batches improve throughput on GPU but use more VRAM; smaller batches reduce peak memory.
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Temperature</h4>
+            <p class="meta">Range: 0.0&ndash;2.0 &middot; Default: 0.2 &middot; Stage: translation</p>
+            <p>
+              OpenAI model sampling temperature for the batched translation call. Lower values
+              produce more deterministic, literal translations; higher values allow more varied
+              wording (and occasional inconsistency).
+            </p>
+            <ul>
+              <li>0.0&ndash;0.3: recommended for production manga translation.</li>
+              <li>Above ~0.7: useful only for creative experimentation.</li>
+            </ul>
+          </section>
+
+          <section class="help-param">
+            <h4>Source Language</h4>
+            <p class="meta">Options: AUTO, Japanese, Chinese, Korean &middot; Default: AUTO &middot; Stage: translation</p>
+            <p>
+              Hint for the LLM about the language of OCR text. <strong>AUTO</strong> lets the model
+              infer the source language. Choosing a specific language improves accuracy when you
+              know the page content and also influences default reading order (see below).
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Destination Language</h4>
+            <p class="meta">Options: English, Spanish, Filipino &middot; Default: English &middot; Stage: translation</p>
+            <p>
+              Target language for all region translations in the single batched LLM request. The
+              system prompt and JSON contract require direct translations into this language.
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Multi-suggest</h4>
+            <p class="meta">Options: Off, 2, 3, 4 suggestions &middot; Default: Off &middot; Stage: translation</p>
+            <p>
+              When enabled, the model returns alternative translations per region in addition to
+              the primary <code>translated_text</code>. The GUI region list shows extras as
+              &ldquo;Option 1&rdquo;, &ldquo;Option 2&rdquo;, etc. Uses more tokens because the
+              JSON response is larger.
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Reading Order</h4>
+            <p class="meta">Options: Auto, RTL Top Down, Left to Right &middot; Default: Auto &middot; Stage: detection &rarr; slice</p>
+            <p>
+              Sorts detected text boxes before OCR and translation so region indices follow panel
+              flow. <strong>Auto</strong> uses right-to-left, top-down order for Japanese, Chinese,
+              and Korean source modes (standard manga layout). <strong>RTL Top Down</strong> forces
+              manga order regardless of source language: rows are sorted top-to-bottom, then
+              right-to-left within each row. <strong>Left to Right</strong> sorts rows top-down,
+              then left-to-right (Western comics).
+            </p>
+            <p>
+              In mixed mode with <code>PP-DocLayoutV3</code>, panels are ordered first, then text
+              inside each panel uses the selected order.
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Inpainting</h4>
+            <p class="meta">Options: Use server default, On, Off &middot; Stage: inpaint (between translation and render)</p>
+            <p>
+              Removes original source text from the full page before translated text is drawn.
+              Uses the <code>lama-manga</code> backend when available; falls back gracefully if
+              the model or runtime is missing. Server default:
+              <code>SEKAI_TRANSLATOR_INPAINT_ENABLED</code> (default <code>false</code>).
+            </p>
+            <p>
+              When inpainting succeeds, the render stage typically skips painting solid background
+              rectangles over each box because the canvas is already cleaned.
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Inpaint Mask Padding</h4>
+            <p class="meta">Range: &ge; 0 pixels &middot; Optional &middot; Stage: inpaint</p>
+            <p>
+              Expands each inpaint mask outward by this many pixels so the model erases a slightly
+              wider area around detected text (or segmentation polygons). Helps remove halos and
+              anti-aliased stroke edges. Leave blank to use
+              <code>SEKAI_TRANSLATOR_INPAINT_MASK_PADDING</code> (default 2).
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Font/Color Style Inference</h4>
+            <p class="meta">Options: Use server default, On, Off &middot; Stage: style inference (before inpaint)</p>
+            <p>
+              Samples border pixels of each OCR crop to guess <code>background_color</code> and
+              <code>text_color</code> for the render stage. Results appear in
+              <code>regions[].style</code> in the API response. Server default:
+              <code>SEKAI_TRANSLATOR_STYLE_INFERENCE_ENABLED</code> (default <code>false</code>).
+            </p>
+            <p>
+              This is a lightweight heuristic (not a font-identification model). It improves color
+              matching when background fill is active.
+            </p>
+          </section>
+
+          <section class="help-param">
+            <h4>Fill Background Boxes</h4>
+            <p class="meta">Options: Use server default, On, Off &middot; Stage: render</p>
+            <p>
+              Controls whether each region gets a solid background rectangle before translated text
+              is drawn. Resolution order: request override &rarr;
+              <code>SEKAI_TRANSLATOR_RENDER_FILL_BACKGROUND</code> &rarr; auto (fill only when
+              inpainting did not run or did not apply).
+            </p>
+            <ul>
+              <li><strong>On</strong>: always paint background fills (legacy/debug look).</li>
+              <li><strong>Off</strong>: draw text only on the existing canvas.</li>
+              <li><strong>Server default</strong>: auto behavior above.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="image-viewer" class="image-viewer" aria-hidden="true">
+      <div class="image-viewer-toolbar">
+        <span id="viewer-title" class="viewer-title">Image preview</span>
+        <button type="button" id="viewer-zoom-out" title="Zoom out">−</button>
+        <span id="viewer-zoom-label">100%</span>
+        <button type="button" id="viewer-zoom-in" title="Zoom in">+</button>
+        <button type="button" id="viewer-reset" title="Reset zoom">Reset</button>
+        <button type="button" id="viewer-close" title="Close (Esc)">Close</button>
+      </div>
+      <div id="viewer-stage" class="image-viewer-stage">
+        <div id="viewer-content" class="image-viewer-content"></div>
+      </div>
+    </div>
+
+    <script>
+      const html = document.documentElement;
+      const themeToggle = document.getElementById("theme-toggle");
+      const form = document.getElementById("translate-form");
+      const result = document.getElementById("result");
+      const statusLabel = document.getElementById("status");
+      const previewImage = document.getElementById("preview-image");
+      const previewPlaceholder = document.getElementById("preview-placeholder");
+      const translatedImage = document.getElementById("translated-image");
+      const translatedPlaceholder = document.getElementById("translated-placeholder");
+      const overlayCanvas = document.getElementById("overlay-canvas");
+      const stageList = document.getElementById("stage-list");
+      const tokenUsageLabel = document.getElementById("token-usage");
+      const regionList = document.getElementById("region-list");
+      const previewFrame = document.getElementById("preview-frame");
+      const imageViewer = document.getElementById("image-viewer");
+      const viewerTitle = document.getElementById("viewer-title");
+      const viewerStage = document.getElementById("viewer-stage");
+      const viewerContent = document.getElementById("viewer-content");
+      const viewerZoomLabel = document.getElementById("viewer-zoom-label");
+      const viewerZoomIn = document.getElementById("viewer-zoom-in");
+      const viewerZoomOut = document.getElementById("viewer-zoom-out");
+      const viewerReset = document.getElementById("viewer-reset");
+      const viewerClose = document.getElementById("viewer-close");
+      const stageOrder = ["decode", "detection", "slice", "ocr", "translation", "inpaint", "render"];
+      const profiles = JSON.parse('{{ profiles | tojson | safe }}');
+      const profileSelect = document.getElementById("profile");
+      const coreParamsHelpTrigger = document.getElementById("core-params-help");
+      const coreParamsHelpDialog = document.getElementById("core-params-help-dialog");
+      const coreParamsHelpClose = document.getElementById("core-params-help-close");
+      let lastPayload = null;
+      let lastRegionsPreview = [];
+      let lastBubbleRegionsPreview = [];
+      let lastTextMaskRegionsPreview = [];
+      let lastTextTypeRegionsPreview = [];
+      let previewObjectUrl = null;
+
+      function syncDetectorBackendsFromProfile() {
+        const profile = profiles.find((item) => item.name === profileSelect.value);
+        if (!profile) {
+          return;
+        }
+        const defaults = new Set(profile.default_backends || []);
+        form.querySelectorAll('input[name="detector_backends"]').forEach((checkbox) => {
+          checkbox.checked = defaults.has(checkbox.value);
+        });
+      }
+
+      profileSelect.addEventListener("change", syncDetectorBackendsFromProfile);
+      syncDetectorBackendsFromProfile();
+
+      function openCoreParamsHelp() {
+        coreParamsHelpDialog.classList.add("open");
+        coreParamsHelpDialog.setAttribute("aria-hidden", "false");
+        document.body.style.overflow = "hidden";
+        coreParamsHelpClose.focus();
+      }
+
+      function closeCoreParamsHelp() {
+        coreParamsHelpDialog.classList.remove("open");
+        coreParamsHelpDialog.setAttribute("aria-hidden", "true");
+        if (!imageViewer.classList.contains("open")) {
+          document.body.style.overflow = "";
+        }
+        coreParamsHelpTrigger.focus();
+      }
+
+      coreParamsHelpTrigger.addEventListener("click", openCoreParamsHelp);
+      coreParamsHelpClose.addEventListener("click", closeCoreParamsHelp);
+      coreParamsHelpDialog.addEventListener("click", (event) => {
+        if (event.target === coreParamsHelpDialog) {
+          closeCoreParamsHelp();
+        }
+      });
+
+      function applyTheme(theme) {
+        html.setAttribute("data-theme", theme);
+        localStorage.setItem("sekai-theme", theme);
+      }
+
+      function bootTheme() {
+        const saved = localStorage.getItem("sekai-theme");
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+          return;
+        }
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(prefersDark ? "dark" : "light");
+      }
+
+      themeToggle.addEventListener("click", () => {
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+
+      function syncOverlayCanvas() {
+        const rect = previewImage.getBoundingClientRect();
+        if (!rect.width || !rect.height) {
+          return;
+        }
+        overlayCanvas.width = Math.round(rect.width);
+        overlayCanvas.height = Math.round(rect.height);
+      }
+
+      function resetVisualizer() {
+        const ctx = overlayCanvas.getContext("2d");
+        ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        lastRegionsPreview = [];
+        lastBubbleRegionsPreview = [];
+        lastTextMaskRegionsPreview = [];
+        lastTextTypeRegionsPreview = [];
+        stageList.innerHTML = "";
+        tokenUsageLabel.textContent = "";
+        regionList.innerHTML = "";
+        translatedImage.removeAttribute("src");
+        translatedPlaceholder.style.display = "block";
+      }
+
+      function renderStageTimings(timings) {
+        stageList.innerHTML = "";
+        for (const name of stageOrder) {
+          const ms = timings && typeof timings[name] === "number" ? timings[name] : null;
+          const item = document.createElement("div");
+          item.className = "stage-item";
+          item.innerHTML = `
+            <div class="stage-name">${name.toUpperCase()}</div>
+            <div class="stage-time">${ms === null ? "-" : `${ms.toFixed(1)} ms`}</div>
+          `;
+          stageList.appendChild(item);
+        }
+      }
+
+      function renderRegions(regions) {
+        regionList.innerHTML = "";
+        if (!regions || regions.length === 0) {
+          regionList.innerHTML = `<div class="region-item"><div class="meta">No regions returned.</div></div>`;
+          return;
+        }
+        regions.forEach((region, index) => {
+          const item = document.createElement("div");
+          item.className = "region-item";
+          const bbox = region.bbox || {};
+          item.innerHTML = `
+            <div class="meta">#${index + 1} | ${region.backend || "unknown"} | [${bbox.x_min}, ${bbox.y_min}, ${bbox.x_max}, ${bbox.y_max}]</div>
+            <div class="src"><strong>OCR:</strong> ${region.source_text || ""}</div>
+            <div class="trg"><strong>Translation:</strong> ${region.translated_text || ""}</div>
+          `;
+          if (Array.isArray(region.translation_suggestions) && region.translation_suggestions.length > 0) {
+            const suggestions = region.translation_suggestions
+              .map((text, idx) => `<div class="trg"><strong>Option ${idx + 1}:</strong> ${text || ""}</div>`)
+              .join("");
+            item.innerHTML += suggestions;
+          }
+          regionList.appendChild(item);
+        });
+      }
+
+      function renderTokenUsage(usage) {
+        if (!usage || typeof usage !== "object") {
+          tokenUsageLabel.textContent = "";
+          return;
+        }
+        const prompt = typeof usage.prompt_tokens === "number" ? usage.prompt_tokens : "-";
+        const completion = typeof usage.completion_tokens === "number" ? usage.completion_tokens : "-";
+        const total = typeof usage.total_tokens === "number" ? usage.total_tokens : "-";
+        tokenUsageLabel.textContent = `Token usage: prompt=${prompt}, completion=${completion}, total=${total}`;
+      }
+
+      const OVERLAY_COLORS = {
+        bbox: { stroke: "#ff9f43", fill: "rgba(255, 159, 67, 0.14)", labelBg: "#ff9f43" },
+        bubble_contour: { stroke: "#20c997", fill: "rgba(32, 201, 151, 0.18)" },
+        text_mask_contour: { stroke: "#7c4dff", fill: "rgba(124, 77, 255, 0.2)" },
+      };
+
+      const TEXT_TYPE_COLORS = {
+        bubble: { stroke: "#4fc3f7", fill: "rgba(79, 195, 247, 0.18)", dash: [6, 4] },
+        text_bubble: { stroke: "#f06292", fill: "rgba(240, 98, 146, 0.18)", dash: [6, 4] },
+        text_free: { stroke: "#ffca28", fill: "rgba(255, 202, 40, 0.2)", dash: [6, 4] },
+      };
+
+      function resolveTextTypeColors(region) {
+        const textType = (region.text_type || "").toLowerCase();
+        return TEXT_TYPE_COLORS[textType] || TEXT_TYPE_COLORS.text_bubble;
+      }
+
+      function getOverlayDrawItems(payload = lastPayload) {
+        const items = [];
+        const textRegions = (payload && Array.isArray(payload.regions) && payload.regions.length > 0)
+          ? payload.regions
+          : lastRegionsPreview;
+        const bubbleRegions = (payload && Array.isArray(payload.bubble_regions) && payload.bubble_regions.length > 0)
+          ? payload.bubble_regions
+          : lastBubbleRegionsPreview;
+        const textMaskRegions = lastTextMaskRegionsPreview;
+        const textTypeRegions = (payload && Array.isArray(payload.text_type_regions) && payload.text_type_regions.length > 0)
+          ? payload.text_type_regions
+          : lastTextTypeRegionsPreview;
+
+        textRegions.forEach((region) => {
+          items.push({ region, kind: "bbox" });
+          if (Array.isArray(region.bubble_contour) && region.bubble_contour.length >= 2) {
+            items.push({ region, kind: "bubble_contour" });
+          }
+          if (Array.isArray(region.text_mask_contour) && region.text_mask_contour.length >= 2) {
+            items.push({ region, kind: "text_mask_contour" });
+          }
+        });
+        bubbleRegions.forEach((region) => {
+          items.push({ region, kind: "bubble_contour" });
+        });
+        textMaskRegions.forEach((region) => {
+          items.push({ region, kind: "text_mask_contour" });
+        });
+        textTypeRegions.forEach((region) => {
+          items.push({ region, kind: "text_type" });
+        });
+        return items;
+      }
+
+      function drawScaledRect(ctx, bbox, scaleX, scaleY, colors) {
+        const x = (bbox.x_min || 0) * scaleX;
+        const y = (bbox.y_min || 0) * scaleY;
+        const w = ((bbox.x_max || 0) - (bbox.x_min || 0)) * scaleX;
+        const h = ((bbox.y_max || 0) - (bbox.y_min || 0)) * scaleY;
+        ctx.strokeStyle = colors.stroke;
+        ctx.fillStyle = colors.fill;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+        return { x, y, w, h };
+      }
+
+      function drawScaledContour(ctx, contour, scaleX, scaleY, colors) {
+        ctx.beginPath();
+        contour.forEach((point, pointIndex) => {
+          const px = (point.x || 0) * scaleX;
+          const py = (point.y || 0) * scaleY;
+          if (pointIndex === 0) {
+            ctx.moveTo(px, py);
+          } else {
+            ctx.lineTo(px, py);
+          }
+        });
+        ctx.closePath();
+        ctx.strokeStyle = colors.stroke;
+        ctx.fillStyle = colors.fill;
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      function drawDetections(drawItems, targetImage = previewImage, targetCanvas = overlayCanvas) {
+        const ctx = targetCanvas.getContext("2d");
+        ctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+        if (!drawItems || drawItems.length === 0 || !targetImage.naturalWidth || !targetImage.naturalHeight) {
+          return;
+        }
+        const scaleX = targetCanvas.width / targetImage.naturalWidth;
+        const scaleY = targetCanvas.height / targetImage.naturalHeight;
+        ctx.lineWidth = 2;
+        ctx.font = "12px Segoe UI";
+
+        let bboxLabelIndex = 0;
+        drawItems.forEach((item) => {
+          const { region, kind } = item;
+          const bbox = region.bbox || {};
+          const colors = OVERLAY_COLORS[kind];
+          const bubbleContour = Array.isArray(region.bubble_contour) ? region.bubble_contour : null;
+          const textMaskContour = Array.isArray(region.text_mask_contour) ? region.text_mask_contour : null;
+
+          if (kind === "bbox") {
+            bboxLabelIndex += 1;
+            const rect = drawScaledRect(ctx, bbox, scaleX, scaleY, colors);
+            const label = `${bboxLabelIndex}`;
+            ctx.fillStyle = colors.labelBg || colors.stroke;
+            ctx.fillRect(rect.x, Math.max(0, rect.y - 16), 18, 16);
+            ctx.fillStyle = "#111111";
+            ctx.fillText(label, rect.x + 5, Math.max(12, rect.y - 4));
+            return;
+          }
+
+          if (kind === "bubble_contour") {
+            if (bubbleContour && bubbleContour.length >= 2) {
+              drawScaledContour(ctx, bubbleContour, scaleX, scaleY, colors);
+            } else {
+              drawScaledRect(ctx, bbox, scaleX, scaleY, colors);
+            }
+            return;
+          }
+
+          if (kind === "text_type") {
+            const textTypeColors = resolveTextTypeColors(region);
+            ctx.setLineDash(textTypeColors.dash || []);
+            drawScaledRect(ctx, bbox, scaleX, scaleY, textTypeColors);
+            ctx.setLineDash([]);
+            return;
+          }
+
+          if (textMaskContour && textMaskContour.length >= 2) {
+            drawScaledContour(ctx, textMaskContour, scaleX, scaleY, colors);
+          } else {
+            drawScaledRect(ctx, bbox, scaleX, scaleY, colors);
+          }
+        });
+      }
+
+      const viewerState = {
+        scale: 1,
+        panX: 0,
+        panY: 0,
+        fitScale: 1,
+        dragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        panStartX: 0,
+        panStartY: 0,
+        viewerImage: null,
+        viewerCanvas: null,
+      };
+
+      function clampViewerScale(scale) {
+        return Math.min(8, Math.max(0.25, scale));
+      }
+
+      function applyViewerTransform() {
+        viewerContent.style.transform = `translate(calc(-50% + ${viewerState.panX}px), calc(-50% + ${viewerState.panY}px)) scale(${viewerState.scale})`;
+        viewerZoomLabel.textContent = `${Math.round(viewerState.scale * 100)}%`;
+      }
+
+      function resetViewerTransform() {
+        viewerState.scale = viewerState.fitScale;
+        viewerState.panX = 0;
+        viewerState.panY = 0;
+        applyViewerTransform();
+      }
+
+      function syncViewerOverlay() {
+        if (!viewerState.viewerImage || !viewerState.viewerCanvas) {
+          return;
+        }
+        const naturalWidth = viewerState.viewerImage.naturalWidth;
+        const naturalHeight = viewerState.viewerImage.naturalHeight;
+        if (!naturalWidth || !naturalHeight) {
+          return;
+        }
+        // Keep the viewer overlay in source-image coordinates so zoom/pan transforms
+        // move the image and overlay together without coordinate drift.
+        viewerState.viewerCanvas.width = naturalWidth;
+        viewerState.viewerCanvas.height = naturalHeight;
+        if (lastPayload) {
+          drawDetections(getOverlayDrawItems(), viewerState.viewerImage, viewerState.viewerCanvas);
+        }
+      }
+
+      function computeViewerFitScale() {
+        if (!viewerState.viewerImage) {
+          return 1;
+        }
+        const stageRect = viewerStage.getBoundingClientRect();
+        const imgRect = viewerState.viewerImage.getBoundingClientRect();
+        if (!stageRect.width || !stageRect.height || !imgRect.width || !imgRect.height) {
+          return 1;
+        }
+        const padding = 32;
+        const scaleX = (stageRect.width - padding) / imgRect.width;
+        const scaleY = (stageRect.height - padding) / imgRect.height;
+        return clampViewerScale(Math.min(1, scaleX, scaleY));
+      }
+
+      function refreshViewerFit() {
+        viewerState.fitScale = computeViewerFitScale();
+        if (viewerState.scale === 1 || Math.abs(viewerState.scale - viewerState.fitScale) < 0.01) {
+          viewerState.scale = viewerState.fitScale;
+        }
+        applyViewerTransform();
+        syncViewerOverlay();
+      }
+
+      function closeImageViewer() {
+        imageViewer.classList.remove("open");
+        imageViewer.setAttribute("aria-hidden", "true");
+        viewerContent.innerHTML = "";
+        viewerState.viewerImage = null;
+        viewerState.viewerCanvas = null;
+        viewerState.dragging = false;
+        viewerStage.classList.remove("dragging");
+        document.body.style.overflow = "";
+      }
+
+      function openImageViewer({ title, src, withOverlay = false }) {
+        if (!src) {
+          return;
+        }
+        viewerContent.innerHTML = "";
+        viewerTitle.textContent = title;
+        viewerState.scale = 1;
+        viewerState.panX = 0;
+        viewerState.panY = 0;
+        viewerState.fitScale = 1;
+
+        let mount;
+        let img;
+        if (withOverlay) {
+          mount = document.createElement("div");
+          mount.className = "viewer-frame";
+          img = document.createElement("img");
+          img.alt = title;
+          const canvas = document.createElement("canvas");
+          mount.appendChild(img);
+          mount.appendChild(canvas);
+          viewerContent.appendChild(mount);
+          viewerState.viewerCanvas = canvas;
+        } else {
+          img = document.createElement("img");
+          img.alt = title;
+          viewerContent.appendChild(img);
+          viewerState.viewerCanvas = null;
+        }
+
+        viewerState.viewerImage = img;
+        img.onload = () => {
+          refreshViewerFit();
+        };
+        img.src = src;
+
+        imageViewer.classList.add("open");
+        imageViewer.setAttribute("aria-hidden", "false");
+        document.body.style.overflow = "hidden";
+      }
+
+      function zoomViewerAt(delta, clientX, clientY) {
+        const prevScale = viewerState.scale;
+        const nextScale = clampViewerScale(prevScale * (delta > 0 ? 1.12 : 0.89));
+        if (nextScale === prevScale) {
+          return;
+        }
+        const stageRect = viewerStage.getBoundingClientRect();
+        const centerX = stageRect.left + stageRect.width / 2;
+        const centerY = stageRect.top + stageRect.height / 2;
+        const pointerX = typeof clientX === "number" ? clientX : centerX;
+        const pointerY = typeof clientY === "number" ? clientY : centerY;
+        const offsetX = pointerX - centerX - viewerState.panX;
+        const offsetY = pointerY - centerY - viewerState.panY;
+        const ratio = nextScale / prevScale;
+        viewerState.panX -= offsetX * (ratio - 1);
+        viewerState.panY -= offsetY * (ratio - 1);
+        viewerState.scale = nextScale;
+        applyViewerTransform();
+      }
+
+      previewFrame.addEventListener("click", () => {
+        if (!previewImage.src) {
+          return;
+        }
+        openImageViewer({
+          title: "Upload preview with detections",
+          src: previewImage.src,
+          withOverlay: true,
+        });
+      });
+
+      translatedImage.addEventListener("click", () => {
+        if (!translatedImage.src) {
+          return;
+        }
+        openImageViewer({
+          title: "Translated output",
+          src: translatedImage.src,
+          withOverlay: false,
+        });
+      });
+
+      viewerZoomIn.addEventListener("click", () => zoomViewerAt(1));
+      viewerZoomOut.addEventListener("click", () => zoomViewerAt(-1));
+      viewerReset.addEventListener("click", resetViewerTransform);
+      viewerClose.addEventListener("click", closeImageViewer);
+
+      viewerStage.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        zoomViewerAt(event.deltaY < 0 ? 1 : -1, event.clientX, event.clientY);
+      }, { passive: false });
+
+      viewerStage.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        viewerState.dragging = true;
+        viewerState.dragStartX = event.clientX;
+        viewerState.dragStartY = event.clientY;
+        viewerState.panStartX = viewerState.panX;
+        viewerState.panStartY = viewerState.panY;
+        viewerStage.classList.add("dragging");
+        viewerStage.setPointerCapture(event.pointerId);
+      });
+
+      viewerStage.addEventListener("pointermove", (event) => {
+        if (!viewerState.dragging) {
+          return;
+        }
+        viewerState.panX = viewerState.panStartX + (event.clientX - viewerState.dragStartX);
+        viewerState.panY = viewerState.panStartY + (event.clientY - viewerState.dragStartY);
+        applyViewerTransform();
+      });
+
+      function endViewerDrag(event) {
+        if (!viewerState.dragging) {
+          return;
+        }
+        viewerState.dragging = false;
+        viewerStage.classList.remove("dragging");
+        if (event && typeof event.pointerId === "number" && viewerStage.hasPointerCapture(event.pointerId)) {
+          viewerStage.releasePointerCapture(event.pointerId);
+        }
+      }
+
+      viewerStage.addEventListener("pointerup", endViewerDrag);
+      viewerStage.addEventListener("pointercancel", endViewerDrag);
+
+      viewerStage.addEventListener("dblclick", () => {
+        resetViewerTransform();
+      });
+
+      window.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") {
+          return;
+        }
+        if (coreParamsHelpDialog.classList.contains("open")) {
+          closeCoreParamsHelp();
+          return;
+        }
+        if (imageViewer.classList.contains("open")) {
+          closeImageViewer();
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        if (imageViewer.classList.contains("open")) {
+          refreshViewerFit();
+        }
+      });
+
+      function renderTranslatedImage(output) {
+        if (!output || !output.base64_data) {
+          translatedImage.removeAttribute("src");
+          translatedPlaceholder.style.display = "block";
+          return;
+        }
+        const mimeType = output.mime_type || "image/png";
+        translatedImage.src = `data:${mimeType};base64,${output.base64_data}`;
+        translatedImage.onload = () => {
+          translatedPlaceholder.style.display = "none";
+        };
+      }
+
+      function renderVisualizer(payload) {
+        renderStageTimings(payload.timings_ms || {});
+        renderRegions(payload.regions || []);
+        renderTokenUsage(payload.token_usage);
+        renderTranslatedImage(payload.translated_image);
+        drawDetections(getOverlayDrawItems(payload));
+      }
+
+      function handleProgressEvent(progressEvent) {
+        if (!progressEvent || typeof progressEvent !== "object") {
+          return;
+        }
+        renderStageTimings(progressEvent.timings_ms || {});
+        if (Array.isArray(progressEvent.regions_preview)) {
+          lastRegionsPreview = progressEvent.regions_preview;
+        }
+        if (Array.isArray(progressEvent.bubble_regions_preview)) {
+          lastBubbleRegionsPreview = progressEvent.bubble_regions_preview;
+        }
+        if (Array.isArray(progressEvent.text_mask_regions_preview)) {
+          lastTextMaskRegionsPreview = progressEvent.text_mask_regions_preview;
+        }
+        if (Array.isArray(progressEvent.text_type_regions_preview)) {
+          lastTextTypeRegionsPreview = progressEvent.text_type_regions_preview;
+        }
+        if (
+          lastRegionsPreview.length > 0
+          || lastBubbleRegionsPreview.length > 0
+          || lastTextMaskRegionsPreview.length > 0
+          || lastTextTypeRegionsPreview.length > 0
+        ) {
+          drawDetections(getOverlayDrawItems());
+        }
+        if (progressEvent.stage) {
+          statusLabel.textContent = `Running: ${progressEvent.stage}...`;
+          statusLabel.className = "status";
+        }
+      }
+
+      async function readSSEStream(response) {
+        if (!response.body) {
+          throw new Error("Streaming response body is unavailable.");
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) {
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+
+          let boundary = buffer.indexOf("\n\n");
+          while (boundary !== -1) {
+            const rawEvent = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+
+            let eventName = "message";
+            const dataLines = [];
+            rawEvent.split("\n").forEach((line) => {
+              if (line.startsWith("event:")) {
+                eventName = line.slice(6).trim();
+              } else if (line.startsWith("data:")) {
+                dataLines.push(line.slice(5).trim());
+              }
+            });
+
+            if (dataLines.length > 0) {
+              const payloadText = dataLines.join("\n");
+              let eventPayload = {};
+              try {
+                eventPayload = JSON.parse(payloadText);
+              } catch (_error) {
+                eventPayload = {};
+              }
+              if (eventName === "progress") {
+                handleProgressEvent(eventPayload);
+              } else if (eventName === "result") {
+                lastPayload = eventPayload;
+                renderVisualizer(eventPayload);
+                statusLabel.textContent = "Completed";
+                statusLabel.className = "status ok";
+              } else if (eventName === "error") {
+                throw new Error(eventPayload.message || "Pipeline failed.");
+              } else if (eventName === "done") {
+                return;
+              }
+            }
+
+            boundary = buffer.indexOf("\n\n");
+          }
+        }
+      }
+
+      const fileInput = form.querySelector('input[name="file"]');
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (previewObjectUrl) {
+          URL.revokeObjectURL(previewObjectUrl);
+          previewObjectUrl = null;
+        }
+        if (!file) {
+          previewImage.removeAttribute("src");
+          previewPlaceholder.style.display = "block";
+          lastRegionsPreview = [];
+          lastBubbleRegionsPreview = [];
+          lastTextMaskRegionsPreview = [];
+          resetVisualizer();
+          return;
+        }
+        previewObjectUrl = URL.createObjectURL(file);
+        previewImage.onload = () => {
+          syncOverlayCanvas();
+          previewPlaceholder.style.display = "none";
+          if (lastPayload) {
+            renderVisualizer(lastPayload);
+          }
+        };
+        previewImage.src = previewObjectUrl;
+      });
+
+      window.addEventListener("resize", () => {
+        syncOverlayCanvas();
+        if (lastPayload) {
+          drawDetections(getOverlayDrawItems());
+        }
+      });
+
+      bootTheme();
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        result.value = "Running...";
+        statusLabel.textContent = "Running request...";
+        statusLabel.className = "status";
+        lastRegionsPreview = [];
+        lastBubbleRegionsPreview = [];
+        lastTextMaskRegionsPreview = [];
+        lastTextTypeRegionsPreview = [];
+        const formData = new FormData(form);
+        formData.delete("detector_backends");
+        const selectedBackends = [...form.querySelectorAll('input[name="detector_backends"]:checked')]
+          .map((checkbox) => checkbox.value);
+        if (selectedBackends.length > 0) {
+          formData.set("detector_backends", selectedBackends.join(","));
+        }
+        const detectorConfidenceOverrides = {};
+        form.querySelectorAll(".backend-confidence-override").forEach((input) => {
+          const backend = input.dataset.backend;
+          const value = input.value.trim();
+          if (!backend || value === "") {
+            return;
+          }
+          const numeric = Number(value);
+          if (!Number.isFinite(numeric) || numeric < 0 || numeric > 1) {
+            return;
+          }
+          detectorConfidenceOverrides[backend] = numeric;
+        });
+        const detectorIouOverrides = {};
+        form.querySelectorAll(".backend-iou-override").forEach((input) => {
+          const backend = input.dataset.backend;
+          const value = input.value.trim();
+          if (!backend || value === "") {
+            return;
+          }
+          const numeric = Number(value);
+          if (!Number.isFinite(numeric) || numeric < 0 || numeric > 1) {
+            return;
+          }
+          detectorIouOverrides[backend] = numeric;
+        });
+        if (Object.keys(detectorConfidenceOverrides).length > 0) {
+          formData.set("detector_confidence_overrides", JSON.stringify(detectorConfidenceOverrides));
+        }
+        if (Object.keys(detectorIouOverrides).length > 0) {
+          formData.set("detector_iou_overrides", JSON.stringify(detectorIouOverrides));
+        }
+        formData.set("stream", "on");
+        try {
+          const response = await fetch("/v1/translate", {
+            method: "POST",
+            body: formData
+          });
+          const contentType = response.headers.get("content-type") || "";
+          if (contentType.includes("text/event-stream")) {
+            await readSSEStream(response);
+            if (lastPayload) {
+              result.value = JSON.stringify(lastPayload, null, 2);
+            } else {
+              result.value = "Streaming finished without final payload.";
+            }
+          } else {
+            const payload = await response.json();
+            lastPayload = payload;
+            result.value = JSON.stringify(payload, null, 2);
+            renderVisualizer(payload);
+            statusLabel.textContent = response.ok ? "Completed" : "Completed with errors";
+            statusLabel.className = response.ok ? "status ok" : "status";
+          }
+        } catch (error) {
+          result.value = String(error);
+          lastPayload = null;
+          lastRegionsPreview = [];
+          lastBubbleRegionsPreview = [];
+          lastTextMaskRegionsPreview = [];
+          resetVisualizer();
+          statusLabel.textContent = "Request failed";
+          statusLabel.className = "status";
+        }
+      });
+    </script>
+  </body>
+</html>

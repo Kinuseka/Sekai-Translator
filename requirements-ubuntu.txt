@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# Ubuntu notes:
+# - Install system packages for OpenCV/Pillow if required.
+# - Install torch/torchvision (CPU/CUDA) that matches your runtime.

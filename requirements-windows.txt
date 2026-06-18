@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# Windows notes:
+# - Use CPU builds by default for local testing.
+# - Install torch/torchvision from official wheel index as needed for manga-ocr/ultralytics.

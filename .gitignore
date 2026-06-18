@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+.env
+docs/handoffs/
+docs/developer/
+tests/assets/Test Images
+tests/assets/artifacts
+.cursor/
+.vscode/
