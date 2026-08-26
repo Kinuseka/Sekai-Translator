@@ -3,7 +3,6 @@ uvicorn[standard]
 python-multipart
 pydantic-settings
 jinja2
-aiofiles
 numpy
 pillow
 opencv-python
@@ -14,6 +13,3 @@ transformers
 manga-ocr
 openai
 httpx<0.28
-tenacity
-orjson
-structlog
