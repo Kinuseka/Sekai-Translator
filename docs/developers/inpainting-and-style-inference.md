@@ -24,20 +24,24 @@ Guess per-region colors so rendered translation text better matches the original
 
 | Layer | Field | Values |
 |-------|-------|--------|
-| API/GUI request | `infer_text_style` | `on`, `off`, or omit |
-| Server default | `SEKAI_TRANSLATOR_STYLE_INFERENCE_ENABLED` | `true` / `false` (default `false`) |
+| API/GUI request | `font_analysis_mode` | `off`, `heuristic`, `model`, or omit |
+| Legacy API/GUI request | `infer_text_style` | `on` -> heuristic, `off` -> disabled, or omit |
+| Server default | `SEKAI_TRANSLATOR_FONT_ANALYSIS_MODE` | `off` (default), `heuristic`, or `model` |
 
 Resolution order in `PipelineRunner`:
 
-```python
-style_enabled = payload.params.infer_text_style or settings.style_inference_enabled
-```
+1. request `font_analysis_mode`
+2. legacy request `infer_text_style`
+3. `model` for the `koharu_full_parity` profile
+4. server `SEKAI_TRANSLATOR_FONT_ANALYSIS_MODE`
 
-If the request omits the flag (`None`), the server setting is used.
+`SEKAI_TRANSLATOR_STYLE_INFERENCE_ENABLED` remains a compatibility setting but is not consulted by the current runner.
 
-### Algorithm (current)
+### Algorithms (current)
 
 Implemented in `app/pipeline/postprocess/style_analysis.py`:
+
+`heuristic` mode:
 
 1. convert crop to RGB
 2. sample pixels along the crop border (top, bottom, left, right edges)
@@ -46,6 +50,8 @@ Implemented in `app/pipeline/postprocess/style_analysis.py`:
    - black `(0,0,0)` when background luminance >= 140
    - white `(255,255,255)` otherwise
 5. emit `source="heuristic"`, `confidence=0.35`
+
+`model` mode currently uses pixel luminance thresholding to separate likely text and background colors. It emits `source="model"`, but it is not backed by a trained font/style model.
 
 When disabled, each region gets `style=None` in the response. When enabled but a single crop fails, that region falls back to `source="default"`.
 
@@ -63,15 +69,19 @@ Each `regions[]` entry may include:
 }
 ```
 
-`font_path` is reserved for future model-based style inference (`source="model"`). Today only heuristic inference is implemented.
+`font_path` is reserved for future trained model-based style inference. `font_size_px` is a preferred maximum for render; it is not a hard typesetting size.
 
 ### Render interaction
 
 `render_translated_image()` uses style hints per region:
 
-- `background_color` for the fill rectangle (when background fill is active)
+- `background_color` for the fill polygon (bubble contour when present) or the OCR box
 - `text_color` for drawn glyphs
 - `font_path` when choosing a font (falls back to discovered user fonts / OS fonts)
+- `font_size_px` as an upper bound for height-aware fit-to-bubble layout
+- `stroke_width_px` / `stroke_color` in wrap and fit metrics so outlines stay inside the layout rect
+
+Layout uses the inscribed rectangle of the smoothed bubble contour (fallback: OCR box with an 8% inset). Glyphs are composited through a polygon or rect clip so they cannot leak outside the bubble. Details: [Render and Bubble Layout](./render-and-bubble-layout.md).
 
 ## Inpainting
 
@@ -100,21 +110,21 @@ Implemented in `app/pipeline/postprocess/inpaint.py`:
 1. if disabled -> return original image (`applied=false`, `reason="disabled"`)
 2. if no boxes -> return original image (`reason="no-boxes"`)
 3. build a single-channel mask (`L`) sized to the full image
-4. for each detection box, paint a white rectangle on the mask (with `mask_padding`)
+4. paint available segmentation polygons, falling back to padded rectangles
 5. call `LamaMangaInpaintBackend.inpaint(image, mask)`
-6. on success -> return inpainted image (`applied=true`)
-7. on failure/unsupported backend -> return original image (`applied=false`, `reason=...`)
+6. try a compatible LaMa runtime, then OpenCV Telea inpainting
+7. on success -> return inpainted image (`applied=true`)
+8. on failure/unsupported backend -> return original image (`applied=false`, `reason=...`)
 
-### Current runtime limitation
+### Runtime fallback
 
-`LamaMangaInpaintBackend` is an integration stub. It raises at call time with:
+The backend attempts these implementations in order:
 
-> lama-manga backend is unavailable in this runtime. Install/integrate a lama-manga provider first.
+1. `simple-lama-inpainting`, when installed
+2. `lama-cleaner`, when installed
+3. OpenCV Telea inpainting
 
-The runner catches this and **does not fail the pipeline**. It continues with the original image. That means:
-
-- you can enable inpaint in API/GUI today to exercise the stage wiring and timing
-- visual output will still use render-time background fill until a real backend is integrated
+If all implementations fail, the runner continues with the original image and records `applied=false` plus the failure reason. The GUI leaves inpainting on the server default because LaMa availability and CTD mask quality vary by environment.
 
 ### Render interaction
 
@@ -141,9 +151,11 @@ rendered_image = render_translated_image(
 )
 ```
 
-- explicit `fill_background=on` -> paint `background_color` (from style hint or default white) over each box before text
+- explicit `fill_background=on` -> paint `background_color` (from style hint or default white) over the bubble polygon when available, otherwise the OCR box, before text
 - explicit `fill_background=off` -> draw translated text directly on the canvas
 - auto (defaults omitted) -> fill when inpaint failed/disabled; skip fill when inpaint succeeded
+
+Inpainting stays opt-in. `koharu_full_parity` enables strict mode, which fail-fasts if inpaint is requested and LaMa (or a fallback) does not apply. The GUI therefore leaves inpainting on the server default.
 
 ### Timing
 
@@ -167,16 +179,25 @@ The GUI Core Parameters section includes:
 - **Enable inpainting** toggle
 - **Inpaint mask padding** (optional integer)
 - **Infer text style** toggle
+- **Font analysis mode** selector
 - **Fill background boxes** toggle (on/off/server default)
 
+The GUI default profile is `koharu_full_parity`. Inpainting remains opt-in because Koharu strict mode fail-fasts if LaMa is missing. Style analysis is enabled for that profile (`font_analysis_mode=model`) so colors are inferred; render still fits `font_size_px` to the bubble instead of using it as a hard size.
+
 The stage visualizer shows `inpaint` between `translation` and `render` when inpainting is enabled for the request.
+
+## Related Docs
+
+- [Pipeline Process](./pipeline-process.md)
+- [Render and Bubble Layout](./render-and-bubble-layout.md)
+- [API Response Reference](./api-responses.md)
 
 ## Code Locations
 
 - orchestration: `app/pipeline/runner.py`
 - inpaint module: `app/pipeline/postprocess/inpaint.py`
 - style module: `app/pipeline/postprocess/style_analysis.py`
-- render integration: `app/pipeline/postprocess/render_text.py`
+- render integration: `app/pipeline/postprocess/render_text.py`, `app/pipeline/postprocess/bubble_layout.py`
 - API schema: `app/api/schemas/pipeline.py` (`enable_inpaint`, `inpaint_mask_padding`, `infer_text_style`, `fill_background`, `RegionTextStyle`)
 - form parsing: `app/api/routes/translate.py`, `app/api/routes/jobs.py`
 - server settings: `app/core/config.py`

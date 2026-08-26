@@ -373,15 +373,6 @@ class OpenAITranslationClient:
 
         return ([value or "" for value in ordered], [value or [] for value in ordered_suggestions]), None
 
-    def _parse_translations(
-        self,
-        raw_text: str,
-        expected_count: int,
-        suggestion_count: int,
-    ) -> tuple[list[str], list[list[str]] | None] | None:
-        parsed, _ = self._parse_translations_with_reason(raw_text, expected_count, suggestion_count)
-        return parsed
-
     def _require_valid_translations(
         self,
         *,

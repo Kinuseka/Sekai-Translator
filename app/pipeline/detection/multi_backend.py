@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.pipeline.detection.comic_text_full import ComicTextFullAdapter
 from app.pipeline.detection.yolov5_legacy import infer_legacy_yolov5_class_count, load_legacy_yolov5_from_state_dict
 from app.pipeline.detection.base import DetectionBox, DetectionPolygon, DetectorBackend
+from app.pipeline.postprocess.bubble_layout import smooth_bubble_polygon
 
 logger = logging.getLogger(__name__)
 _YOLOV5_VARIANT_PATTERN = re.compile(r"yolo[-_]?v?5([nsmlx])", re.IGNORECASE)
@@ -884,4 +885,4 @@ def _extract_segmentation_polygon(masks, index: int) -> DetectionPolygon | None:
         polygon.append((int(round(float(point[0]))), int(round(float(point[1])))))
     if len(polygon) < 3:
         return None
-    return tuple(polygon)
+    return smooth_bubble_polygon(tuple(polygon))

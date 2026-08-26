@@ -1,4 +1,5 @@
 import base64
+from html.parser import HTMLParser
 from io import BytesIO
 from uuid import uuid4
 
@@ -9,11 +10,50 @@ from app.api.schemas.pipeline import BBox, RegionResult, TranslatedImageOutput, 
 from app.main import create_app
 
 
+class _GuiDefaultsParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.current_select: str | None = None
+        self.selected_options: dict[str, str] = {}
+        self.detector_override_inputs: list[dict[str, str | None]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "select":
+            self.current_select = attributes.get("name")
+        elif tag == "option" and self.current_select and "selected" in attributes:
+            value = attributes.get("value")
+            if value is not None:
+                self.selected_options[self.current_select] = value
+        elif tag == "input":
+            classes = (attributes.get("class") or "").split()
+            if {"backend-confidence-override", "backend-iou-override"}.intersection(classes):
+                self.detector_override_inputs.append(attributes)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "select":
+            self.current_select = None
+
+
 def make_test_image_bytes() -> bytes:
     image = Image.new("RGB", (64, 64), color=(255, 255, 255))
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+def test_gui_uses_accuracy_first_defaults() -> None:
+    client = TestClient(create_app())
+
+    response = client.get("/gui")
+
+    assert response.status_code == 200
+    parser = _GuiDefaultsParser()
+    parser.feed(response.text)
+    assert parser.selected_options["profile"] == "koharu_full_parity"
+    assert parser.selected_options["reading_order"] == "RTL"
+    assert len(parser.detector_override_inputs) == 10
+    assert all("value" not in attributes for attributes in parser.detector_override_inputs)
 
 
 def mock_translate_response(profile: str) -> TranslateResponse:

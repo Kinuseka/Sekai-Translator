@@ -6,11 +6,11 @@ Modular FastAPI REST API for manga text extraction and translation with a built-
 - FastAPI API + FastAPI-served GUI
 - Profile-based and mixed detector selection
 - Pipeline stages:
-  - Detection (`anime-text-yolo` default)
+  - Detection (profile-selected text, bubble, mask, and layout backends)
   - Image slicing
   - OCR (`manga-ocr`)
   - Translation (single batched OpenAI call with strict JSON contract)
-  - Render (composite translated text onto source image)
+  - Render (fit translated text inside the bubble polygon, clip overflow)
 - Workflow endpoints:
   - `/v1/translate`
   - `/v1/jobs`
@@ -50,10 +50,23 @@ uvicorn app.main:app --reload
 
 ## GUI
 - Open [http://localhost:8000/gui](http://localhost:8000/gui)
-- Upload an image, pick a profile, optionally provide mixed detector backends, and run translation.
+- The GUI starts with `koharu_full_parity` for staged bubble/text-mask detection and translation quality.
+- Reading order starts at explicit RTL for manga while source language remains `AUTO`.
+- Per-model confidence/IoU overrides start blank and use the canonical backend defaults unless changed.
+- Inpainting stays opt-in (leave it off unless LaMa is available). `koharu_full_parity` turns on model style analysis and strict mask/contour contracts by profile resolution; render still fits `font_size_px` to the bubble.
+- Upload an image, adjust the profile or detector backends if needed, and run translation.
 - Source language can be set to `AUTO`, `Japanese`, `Chinese`, or `Korean`.
 - Destination language can be set to `English` (default), `Spanish`, or `Filipino`.
 - After a successful run, the GUI shows a **Translated Output** preview from `translated_image` in the API response.
+
+The form/API fallback profile remains `fast_translate` when a request omits `profile`; the GUI explicitly submits `koharu_full_parity`. `full_layered` remains available for five-detector coverage.
+
+## Detection Behavior
+- Normal mixed profiles prefer anime text, then comic-bubble text, then other text or CTD `text_block` fallbacks.
+- Koharu profiles prefer comic-bubble text before anime and use staged mask/bubble processing.
+- Bubble and layout detections improve grouping and reading order; they are not OCR text candidates. Bubble contours are also used at render time so translated text stays inside the bubble.
+- If detection produces no valid OCR regions, the request returns a structured detection error instead of OCRing the entire page.
+- `reading_order=auto` is RTL only for an explicitly selected Japanese, Chinese, or Korean source; otherwise it is LTR.
 
 ## OpenAI-Compatible API Support
 You can use OpenAI or OpenAI-compatible providers by configuring `.env`:
@@ -111,6 +124,15 @@ SEKAI_TRANSLATOR_INPAINT_LAMA_MODEL_PATH=
   - `requirements-windows.txt`
   - `requirements-ubuntu.txt`
 - CI validates Ubuntu + Windows.
+
+## Documentation
+Developer guides live under [`docs/developers/`](docs/developers/README.md):
+
+- [Pipeline Process](docs/developers/pipeline-process.md)
+- [Profiles and Detector Execution Modes](docs/developers/profiles-and-detector-execution-modes.md)
+- [Inpainting and Style Inference](docs/developers/inpainting-and-style-inference.md)
+- [Render and Bubble Layout](docs/developers/render-and-bubble-layout.md)
+- [API Response Reference](docs/developers/api-responses.md)
 
 ## Testing
 ```bash

@@ -9,6 +9,7 @@ from app.pipeline.profiles import SUPPORTED_BACKENDS, profile_payload
 router = APIRouter(tags=["gui"])
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
+DEFAULT_GUI_PROFILE = "koharu_full_parity"
 
 
 @router.get("/", include_in_schema=False)
@@ -24,5 +25,6 @@ def gui_page(request: Request) -> HTMLResponse:
         context={
             "profiles": profile_payload(),
             "available_backends": sorted(SUPPORTED_BACKENDS),
+            "default_profile": DEFAULT_GUI_PROFILE,
         },
     )

@@ -60,6 +60,52 @@ def test_render_translated_image_applies_style_override() -> None:
     assert any(pixel[0] > 200 and pixel[1] < 50 and pixel[2] < 50 for pixel in region_pixels)
 
 
+def test_render_fits_style_font_size_inside_box() -> None:
+    image = Image.new("RGB", (80, 80), color=(200, 200, 200))
+    regions = [
+        RenderRegion(
+            box=_box(10, 10, 50, 36),
+            translated_text="This is a long English sentence that would overflow a small bubble",
+            style=StyleHint(text_color=(255, 0, 0), font_size_px=48.0, source="model"),
+        )
+    ]
+
+    rendered = render_translated_image(image, regions)
+
+    assert rendered.getpixel((8, 20)) == (200, 200, 200)
+    assert rendered.getpixel((52, 20)) == (200, 200, 200)
+    assert rendered.getpixel((30, 8)) == (200, 200, 200)
+    assert rendered.getpixel((30, 38)) == (200, 200, 200)
+    inside = [rendered.getpixel((x, y)) for x in range(14, 46) for y in range(14, 32)]
+    assert any(pixel[0] > 200 and pixel[1] < 80 and pixel[2] < 80 for pixel in inside)
+
+
+def test_render_fill_and_text_stay_inside_bubble_polygon() -> None:
+    image = Image.new("RGB", (80, 80), color=(0, 0, 0))
+    diamond = ((40, 10), (70, 40), (40, 70), (10, 40))
+    regions = [
+        RenderRegion(
+            box=_box(10, 10, 70, 70),
+            translated_text="Hi",
+            style=StyleHint(
+                background_color=(255, 255, 255),
+                text_color=(255, 0, 0),
+                source="model",
+            ),
+            layout_polygon=diamond,
+        )
+    ]
+
+    rendered = render_translated_image(image, regions, fill_background=True)
+
+    assert rendered.getpixel((10, 10)) == (0, 0, 0)
+    assert rendered.getpixel((69, 10)) == (0, 0, 0)
+    assert rendered.getpixel((10, 69)) == (0, 0, 0)
+    assert rendered.getpixel((69, 69)) == (0, 0, 0)
+    center = rendered.getpixel((40, 40))
+    assert center != (0, 0, 0)
+
+
 def test_encode_image_png_returns_base64_payload() -> None:
     image = Image.new("RGB", (8, 8), color=(255, 0, 0))
 

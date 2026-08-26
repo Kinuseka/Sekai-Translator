@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from app.pipeline.detection.base import DetectionBox, DetectionPolygon
+from app.pipeline.postprocess.bubble_layout import smooth_bubble_polygon
 from app.pipeline.detection.yolov5_legacy import (
     infer_legacy_yolov5_class_count,
     load_legacy_yolov5_from_state_dict,
@@ -644,9 +645,19 @@ class ComicTextFullAdapter:
         roi_rgb = rgb[block.y_min : block.y_max, block.x_min : block.x_max]
         if roi_rgb.size == 0:
             return base_mask
-        return self._refine_mask_with_color_candidates(roi_rgb=roi_rgb, pred_mask=base_mask)
+        return self._refine_mask_with_color_candidates(
+            roi_rgb=roi_rgb,
+            pred_mask=base_mask,
+            mask_merge_binary_thresh=mask_merge_binary_thresh,
+        )
 
-    def _refine_mask_with_color_candidates(self, *, roi_rgb: np.ndarray, pred_mask: np.ndarray) -> np.ndarray:
+    def _refine_mask_with_color_candidates(
+        self,
+        *,
+        roi_rgb: np.ndarray,
+        pred_mask: np.ndarray,
+        mask_merge_binary_thresh: int | None = None,
+    ) -> np.ndarray:
         mask_list: list[tuple[np.ndarray, int]] = []
 
         # Mirror comic-text-detector's per-channel threshold + xor scoring strategy.
@@ -673,7 +684,11 @@ class ComicTextFullAdapter:
 
         if not mask_list:
             return pred_mask
-        return self._merge_mask_list(mask_list=mask_list, pred_mask=pred_mask)
+        return self._merge_mask_list(
+            mask_list=mask_list,
+            pred_mask=pred_mask,
+            mask_merge_binary_thresh=mask_merge_binary_thresh,
+        )
 
     def _min_xor_thresh(self, threshed: np.ndarray, pred_mask: np.ndarray) -> tuple[np.ndarray, int]:
         neg_threshed = 255 - threshed
@@ -683,9 +698,15 @@ class ComicTextFullAdapter:
             return neg_threshed, neg_xor_sum
         return threshed, xor_sum
 
-    def _merge_mask_list(self, *, mask_list: list[tuple[np.ndarray, int]], pred_mask: np.ndarray) -> np.ndarray:
+    def _merge_mask_list(
+        self,
+        *,
+        mask_list: list[tuple[np.ndarray, int]],
+        pred_mask: np.ndarray,
+        mask_merge_binary_thresh: int | None = None,
+    ) -> np.ndarray:
         threshold = (
-            self.mask_merge_binary_thresh
+            getattr(self, "mask_merge_binary_thresh", 40)
             if mask_merge_binary_thresh is None
             else max(0, min(255, int(mask_merge_binary_thresh)))
         )
@@ -725,12 +746,13 @@ class ComicTextFullAdapter:
             return None
         merged_mask = np.zeros_like(mask)
         cv2.drawContours(merged_mask, contours, contourIdx=-1, color=255, thickness=cv2.FILLED)
+        merged_mask = cv2.morphologyEx(merged_mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
         merged_mask = cv2.dilate(merged_mask, np.ones((3, 3), np.uint8), iterations=1)
         refined_contours, _ = cv2.findContours(merged_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if not refined_contours:
             return None
         best_contour = max(refined_contours, key=cv2.contourArea)
-        epsilon = 0.01 * cv2.arcLength(best_contour, True)
+        epsilon = 0.018 * cv2.arcLength(best_contour, True)
         approx = cv2.approxPolyDP(best_contour, epsilon, True)
         contour_points = approx if len(approx) >= 3 else best_contour
         points: list[tuple[int, int]] = []
@@ -739,7 +761,7 @@ class ComicTextFullAdapter:
             points.append((int(point[0]) + offset_x, int(point[1]) + offset_y))
         if len(points) < 3:
             return None
-        return tuple(points)
+        return smooth_bubble_polygon(tuple(points))
 
     def _polygon_bbox(self, polygon: DetectionPolygon) -> tuple[int, int, int, int]:
         xs = [point[0] for point in polygon]

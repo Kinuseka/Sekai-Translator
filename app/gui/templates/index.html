@@ -614,7 +614,7 @@
                   <label>Profile
                     <select name="profile" id="profile">
                       {% for profile in profiles %}
-                      <option value="{{ profile.name }}">{{ profile.name }} - {{ profile.description }}</option>
+                      <option value="{{ profile.name }}"{% if profile.name == default_profile %} selected{% endif %}>{{ profile.name }} - {{ profile.description }}</option>
                       {% endfor %}
                     </select>
                   </label>
@@ -704,8 +704,8 @@
                   </label>
                   <label>Reading Order
                     <select name="reading_order">
-                      <option value="Auto" selected>Auto (RTL for JP/ZH/KR)</option>
-                      <option value="RTL">RTL Top Down (Manga)</option>
+                      <option value="Auto">Auto (RTL only when source language is explicit)</option>
+                      <option value="RTL" selected>RTL Top Down (Manga Default)</option>
                       <option value="LTR">Left to Right</option>
                     </select>
                   </label>
@@ -805,7 +805,7 @@
               <fieldset class="group">
                 <legend>Per-Model Detector Tuning (optional)</legend>
                 <p class="hint">
-                  Leave blank to use global Confidence/IoU above. Set values per backend to tune each model independently.
+                  Leave blank to use each model's tuned backend default. Set values only to override a specific model.
                 </p>
                 {% for backend in available_backends %}
                 <div class="row">
@@ -817,8 +817,7 @@
                       step="0.01"
                       min="0"
                       max="1"
-                      value="{% if backend == 'anime-text-yolo' %}0.20{% elif backend == 'comic-text-bubble-detector' %}0.50{% elif backend == 'comic-text-detector' %}0.40{% elif backend == 'PP-DocLayoutV3' %}0.25{% elif backend == 'speech-bubble-segmentation' %}0.25{% endif %}"
-                      placeholder="Use global confidence"
+                      placeholder="{% if backend == 'anime-text-yolo' %}Backend default: 0.20{% elif backend == 'comic-text-bubble-detector' %}Backend default: 0.50{% elif backend == 'comic-text-detector' %}Backend default: 0.40{% elif backend == 'PP-DocLayoutV3' %}Backend default: 0.25{% elif backend == 'speech-bubble-segmentation' %}Backend default: 0.25{% endif %}"
                     />
                   </label>
                   <label>{{ backend }} IoU
@@ -829,8 +828,7 @@
                       step="0.01"
                       min="0"
                       max="1"
-                      value="{% if backend == 'anime-text-yolo' %}0.50{% elif backend == 'comic-text-bubble-detector' %}0.50{% elif backend == 'comic-text-detector' %}0.35{% elif backend == 'PP-DocLayoutV3' %}0.50{% elif backend == 'speech-bubble-segmentation' %}0.50{% endif %}"
-                      placeholder="Use global IoU"
+                      placeholder="{% if backend == 'anime-text-yolo' %}Backend default: 0.50{% elif backend == 'comic-text-bubble-detector' %}Backend default: 0.50{% elif backend == 'comic-text-detector' %}Backend default: 0.35{% elif backend == 'PP-DocLayoutV3' %}Backend default: 0.50{% elif backend == 'speech-bubble-segmentation' %}Backend default: 0.50{% endif %}"
                     />
                   </label>
                 </div>

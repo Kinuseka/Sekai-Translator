@@ -10,7 +10,7 @@ def resolve_reading_order(reading_order: ReadingOrder, source_language: str) -> 
         return reading_order
     if source_language in {"japanese", "chinese", "korean"}:
         return "rtl"
-    return "rtl"
+    return "ltr"
 
 
 def sort_boxes_reading_order(

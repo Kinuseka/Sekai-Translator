@@ -86,10 +86,17 @@ def _iou(a: DetectionBox, b: DetectionBox) -> float:
 
 def _is_contained(inner: DetectionBox, outer: DetectionBox, threshold: float = 0.85) -> bool:
     inner_area = _box_area(inner)
-    if inner_area <= 0:
+    outer_area = _box_area(outer)
+    if inner_area <= 0 or outer_area <= 0 or inner_area >= outer_area:
         return False
     overlap = _intersection_area(inner, outer)
-    return (overlap / inner_area) >= threshold
+    strictly_inside = (
+        inner.x_min > outer.x_min
+        and inner.y_min > outer.y_min
+        and inner.x_max < outer.x_max
+        and inner.y_max < outer.y_max
+    )
+    return strictly_inside or (overlap / outer_area) >= threshold
 
 
 def _nms(boxes: list[DetectionBox], iou_threshold: float) -> list[DetectionBox]:
@@ -676,15 +683,12 @@ class PipelineRunner:
                     else self.settings.anime_containment_skip_threshold
                 ),
             )
-        if not detections and strict_mode:
+        if not detections:
             raise DetectionError(
                 stage="detection",
-                message="Detection produced no OCR regions in strict mode.",
-                details={},
+                message="Detection produced no OCR regions.",
+                details={"strict_mode": strict_mode},
             )
-        if not detections:
-            width, height = image.size
-            detections = [DetectionBox(0, 0, width, height, "fallback-full-image")]
         reading_order = resolve_reading_order(
             payload.params.reading_order,
             payload.params.source_language,
@@ -856,9 +860,19 @@ class PipelineRunner:
 
         t0 = perf_counter()
         try:
+            layout_polygons = [
+                _select_best_bubble_contour(box, bubble_preview_boxes) for (box, _) in crops
+            ]
             render_regions = [
-                RenderRegion(box=box, translated_text=translated, style=style_hint)
-                for (box, _), translated, style_hint in zip(crops, translated_texts, style_hints)
+                RenderRegion(
+                    box=box,
+                    translated_text=translated,
+                    style=style_hint,
+                    layout_polygon=polygon,
+                )
+                for (box, _), translated, style_hint, polygon in zip(
+                    crops, translated_texts, style_hints, layout_polygons
+                )
             ]
             rendered_image = render_translated_image(
                 inpaint_result.image,
@@ -882,8 +896,8 @@ class PipelineRunner:
         _emit_progress(progress_callback, stage="render", timings=timings)
 
         regions: list[RegionResult] = []
-        for (box, _), source, translated, region_suggestions in zip(
-            crops, source_texts, translated_texts, suggestions
+        for index, ((box, _), source, translated, region_suggestions) in enumerate(
+            zip(crops, source_texts, translated_texts, suggestions)
         ):
             style_hint = style_hints[len(regions)] if len(style_hints) > len(regions) else None
             text_mask_contour = _crop_first_text_mask_contour(
@@ -908,7 +922,11 @@ class PipelineRunner:
                     message="Contour contract violated: missing text mask contour.",
                     details={},
                 )
-            bubble_contour = _select_best_bubble_contour(box, bubble_preview_boxes)
+            bubble_contour = (
+                layout_polygons[index]
+                if index < len(layout_polygons)
+                else _select_best_bubble_contour(box, bubble_preview_boxes)
+            )
             regions.append(
                 RegionResult(
                     bbox=BBox(
@@ -1138,7 +1156,9 @@ class PipelineRunner:
                         koharu_profile_text_boxes.append(box)
                     else:
                         fallback_text_boxes.append(box)
-                elif role not in {"bubble", "layout", "text_mask", "text_line", "text_block"}:
+                elif role == "text_block":
+                    fallback_text_boxes.append(box)
+                elif role not in {"bubble", "layout", "text_mask", "text_line"}:
                     fallback_text_boxes.append(box)
 
         if not fallback_boxes and detection_errors:
@@ -1166,7 +1186,7 @@ class PipelineRunner:
             text_boxes = koharu_profile_text_boxes or primary_text_boxes or fallback_text_boxes
             anime_is_primary = bool(primary_text_boxes) and text_boxes is primary_text_boxes
         else:
-            text_boxes = primary_text_boxes if anime_selected else (primary_text_boxes or fallback_text_boxes)
+            text_boxes = primary_text_boxes or koharu_profile_text_boxes or fallback_text_boxes
             anime_is_primary = anime_selected and bool(primary_text_boxes) and text_boxes is primary_text_boxes
 
         if anime_is_primary and anime_containment_skip_enabled:
@@ -1174,10 +1194,10 @@ class PipelineRunner:
                 text_boxes,
                 containment_threshold=anime_containment_skip_threshold,
             )
+        if anime_is_primary:
+            return list(text_boxes)
         if not text_boxes:
-            if anime_selected:
-                return []
-            return _nms(fallback_boxes, iou_threshold=max(0.05, iou))
+            return []
         return _nms(text_boxes, iou_threshold=max(0.05, iou))
 
 

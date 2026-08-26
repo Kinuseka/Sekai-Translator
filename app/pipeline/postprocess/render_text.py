@@ -7,9 +7,14 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from app.pipeline.detection.base import DetectionBox
+from app.pipeline.detection.base import DetectionBox, DetectionPolygon
+from app.pipeline.postprocess.bubble_layout import (
+    box_inset_rect,
+    layout_rect_in_polygon,
+    smooth_bubble_polygon,
+)
 from app.pipeline.postprocess.style_analysis import StyleHint
 
 _FONT_CANDIDATES: tuple[str, ...] = (
@@ -26,6 +31,7 @@ class RenderRegion:
     box: DetectionBox
     translated_text: str
     style: StyleHint | None = None
+    layout_polygon: DetectionPolygon | None = None
 
 
 _STYLE_PRIORITY: tuple[str, ...] = ("regular", "bold", "italic", "bolditalic")
@@ -116,43 +122,77 @@ def _load_font(size: int, font_path: str | None = None) -> ImageFont.ImageFont |
     return ImageFont.load_default()
 
 
-def _wrap_text(text: str, font: ImageFont.ImageFont | ImageFont.FreeTypeFont, max_width: int) -> list[str]:
+def _usable_width(max_width: int, stroke_width: int) -> int:
+    return max(1, max_width - (2 * max(0, stroke_width)))
+
+
+def _wrap_chunk(
+    chunk: str,
+    font: ImageFont.ImageFont | ImageFont.FreeTypeFont,
+    usable_width: int,
+) -> list[str]:
+    lines: list[str] = []
+    current = ""
+    for char in chunk:
+        candidate = f"{current}{char}"
+        if font.getlength(candidate) <= usable_width:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+        current = char
+    if current:
+        lines.append(current)
+    return lines or [chunk]
+
+
+def _wrap_text(
+    text: str,
+    font: ImageFont.ImageFont | ImageFont.FreeTypeFont,
+    max_width: int,
+    stroke_width: int = 0,
+) -> list[str]:
     stripped = text.strip()
     if not stripped:
         return []
 
-    if " " in stripped:
-        words = stripped.split()
-        lines: list[str] = []
-        current = words[0]
-        for word in words[1:]:
-            candidate = f"{current} {word}"
-            if font.getlength(candidate) <= max_width:
-                current = candidate
-            else:
-                lines.append(current)
-                current = word
-        lines.append(current)
-        return lines
+    usable_width = _usable_width(max_width, stroke_width)
+    if " " not in stripped:
+        return _wrap_chunk(stripped, font, usable_width)
 
-    lines = []
+    words = stripped.split()
+    lines: list[str] = []
     current = ""
-    for char in stripped:
-        candidate = f"{current}{char}"
-        if font.getlength(candidate) <= max_width:
+    for word in words:
+        if font.getlength(word) > usable_width:
+            if current:
+                lines.append(current)
+                current = ""
+            lines.extend(_wrap_chunk(word, font, usable_width))
+            continue
+        candidate = word if not current else f"{current} {word}"
+        if font.getlength(candidate) <= usable_width:
             current = candidate
         else:
             if current:
                 lines.append(current)
-            current = char
+            current = word
     if current:
         lines.append(current)
     return lines
 
 
-def _line_height(font: ImageFont.ImageFont | ImageFont.FreeTypeFont) -> int:
+def _line_height(font: ImageFont.ImageFont | ImageFont.FreeTypeFont, stroke_width: int = 0) -> int:
     bbox = font.getbbox("Ag")
-    return max(1, bbox[3] - bbox[1])
+    return max(1, (bbox[3] - bbox[1]) + (2 * max(0, stroke_width)))
+
+
+def _line_width(
+    font: ImageFont.ImageFont | ImageFont.FreeTypeFont,
+    line: str,
+    stroke_width: int = 0,
+) -> float:
+    return font.getlength(line) + (2 * max(0, stroke_width))
 
 
 def _fit_text_lines(
@@ -161,24 +201,28 @@ def _fit_text_lines(
     max_height: int,
     *,
     font_path: str | None = None,
+    preferred_size: int | None = None,
+    stroke_width: int = 0,
 ) -> tuple[ImageFont.ImageFont | ImageFont.FreeTypeFont, list[str]]:
     if max_width < 4 or max_height < 4:
         return ImageFont.load_default(), []
 
     low = 8
     high = max(8, min(max_width, max_height))
+    if preferred_size is not None:
+        high = max(low, min(high, preferred_size))
     best_font = _load_font(low, font_path=font_path)
     best_lines: list[str] = []
 
     while low <= high:
         size = (low + high) // 2
         font = _load_font(size, font_path=font_path)
-        lines = _wrap_text(text, font, max_width)
+        lines = _wrap_text(text, font, max_width, stroke_width=stroke_width)
         if not lines:
             high = size - 1
             continue
-        total_height = _line_height(font) * len(lines)
-        widest = max(font.getlength(line) for line in lines)
+        total_height = _line_height(font, stroke_width=stroke_width) * len(lines)
+        widest = max(_line_width(font, line, stroke_width=stroke_width) for line in lines)
         if widest <= max_width and total_height <= max_height:
             best_font = font
             best_lines = lines
@@ -189,7 +233,23 @@ def _fit_text_lines(
     if best_lines:
         return best_font, best_lines
     fallback = _load_font(8, font_path=font_path)
-    return fallback, _wrap_text(text, fallback, max_width)
+    return fallback, _wrap_text(text, fallback, max_width, stroke_width=stroke_width)
+
+
+def _clip_mask(
+    size: tuple[int, int],
+    *,
+    polygon: DetectionPolygon | None,
+    rect: tuple[int, int, int, int],
+) -> Image.Image:
+    mask = Image.new("L", size, 0)
+    draw = ImageDraw.Draw(mask)
+    if polygon is not None and len(polygon) >= 3:
+        draw.polygon(list(polygon), fill=255)
+    else:
+        left, top, right, bottom = rect
+        draw.rectangle((left, top, right, bottom), fill=255)
+    return mask
 
 
 def render_translated_image(
@@ -201,8 +261,8 @@ def render_translated_image(
     inset: int = 2,
     fill_background: bool = False,
 ) -> Image.Image:
-    output = image.copy()
-    draw = ImageDraw.Draw(output)
+    del inset
+    output = image.convert("RGBA")
 
     for region in regions:
         text = region.translated_text.strip()
@@ -210,10 +270,12 @@ def render_translated_image(
             continue
 
         box = region.box
-        left = box.x_min + inset
-        top = box.y_min + inset
-        right = box.x_max - inset
-        bottom = box.y_max - inset
+        polygon = smooth_bubble_polygon(region.layout_polygon)
+        if polygon is not None and len(polygon) >= 3:
+            left, top, right, bottom = layout_rect_in_polygon(box, polygon)
+        else:
+            left, top, right, bottom = box_inset_rect(box)
+            polygon = None
         if right <= left or bottom <= top:
             continue
 
@@ -229,36 +291,51 @@ def render_translated_image(
         )
 
         if fill_background:
-            draw.rectangle((box.x_min, box.y_min, box.x_max, box.y_max), fill=region_bg)
+            fill_draw = ImageDraw.Draw(output)
+            if polygon is not None:
+                fill_draw.polygon(list(polygon), fill=region_bg + (255,))
+            else:
+                fill_draw.rectangle((box.x_min, box.y_min, box.x_max, box.y_max), fill=region_bg + (255,))
 
         inner_width = right - left
         inner_height = bottom - top
-        if style and style.font_size_px is not None:
-            font = _load_font(max(8, int(round(style.font_size_px))), font_path=region_font_path)
-            lines = _wrap_text(text, font, inner_width)
-        else:
-            font, lines = _fit_text_lines(text, inner_width, inner_height, font_path=region_font_path)
+        preferred_size = int(round(style.font_size_px)) if style and style.font_size_px is not None else None
+        font, lines = _fit_text_lines(
+            text,
+            inner_width,
+            inner_height,
+            font_path=region_font_path,
+            preferred_size=preferred_size,
+            stroke_width=region_stroke_width,
+        )
         if not lines:
             continue
 
-        line_height = _line_height(font)
+        line_height = _line_height(font, stroke_width=region_stroke_width)
         block_height = line_height * len(lines)
         y = top + max(0, (inner_height - block_height) // 2)
 
+        text_layer = Image.new("RGBA", output.size, (0, 0, 0, 0))
+        text_draw = ImageDraw.Draw(text_layer)
         for line in lines:
             line_width = font.getlength(line)
             x = left + max(0, (inner_width - line_width) // 2)
-            draw.text(
+            text_draw.text(
                 (x, y),
                 line,
-                fill=region_text,
+                fill=region_text + (255,),
                 font=font,
                 stroke_width=region_stroke_width,
-                stroke_fill=region_stroke,
+                stroke_fill=(region_stroke + (255,)) if region_stroke else None,
             )
             y += line_height
 
-    return output
+        clip = _clip_mask(output.size, polygon=polygon, rect=(left, top, right, bottom))
+        red, green, blue, alpha = text_layer.split()
+        text_layer = Image.merge("RGBA", (red, green, blue, ImageChops.multiply(alpha, clip)))
+        output = Image.alpha_composite(output, text_layer)
+
+    return output.convert("RGB")
 
 
 def encode_image_png(image: Image.Image) -> tuple[str, str]:

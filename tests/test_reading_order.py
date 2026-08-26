@@ -41,3 +41,7 @@ def test_resolve_reading_order_auto_uses_rtl_for_japanese() -> None:
     assert resolve_reading_order("auto", "japanese") == "rtl"
     assert resolve_reading_order("auto", "chinese") == "rtl"
     assert resolve_reading_order("ltr", "japanese") == "ltr"
+
+
+def test_resolve_reading_order_auto_uses_ltr_for_non_cjk_source() -> None:
+    assert resolve_reading_order("auto", "auto") == "ltr"

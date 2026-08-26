@@ -1,6 +1,11 @@
+from io import BytesIO
+
 from PIL import Image
 import numpy as np
+import pytest
 
+from app.api.schemas.pipeline import TranslateRequest
+from app.core.config import Settings
 from app.core.errors import DetectionError
 from app.pipeline.detection.base import DetectionBox
 from app.pipeline.runner import PipelineRunner
@@ -89,6 +94,22 @@ class _AnimePrimaryDetector:
     def detect(self, image, confidence, iou):  # type: ignore[no-untyped-def]
         del image, confidence, iou
         return [DetectionBox(2, 2, 12, 12, backend=self.name, role="text", label="anime_text")]
+
+
+class _EmptyAnimeDetector:
+    name = "anime-text-yolo"
+
+    def detect(self, image, confidence, iou):  # type: ignore[no-untyped-def]
+        del image, confidence, iou
+        return []
+
+
+class _ComicTextBlockDetector:
+    name = "comic-text-detector"
+
+    def detect(self, image, confidence, iou):  # type: ignore[no-untyped-def]
+        del image, confidence, iou
+        return [DetectionBox(4, 4, 20, 20, backend=self.name, role="text_block")]
 
 
 class _ComicBubbleTextOnlyDetector:
@@ -554,6 +575,55 @@ def test_collect_mixed_detections_prefers_koharu_profile_text_source() -> None:
     assert koharu_detections[0].backend == "comic-text-bubble-detector"
     assert len(default_detections) == 1
     assert default_detections[0].backend == "anime-text-yolo"
+
+
+def test_collect_mixed_detections_falls_back_when_anime_finds_no_text() -> None:
+    runner = PipelineRunner.__new__(PipelineRunner)
+    image = Image.new("RGB", (32, 32), color=(255, 255, 255))
+
+    detections = runner._collect_mixed_detections(
+        image=image,
+        detectors=[_EmptyAnimeDetector(), _ComicBubbleTextOnlyDetector()],
+        confidence=0.2,
+        iou=0.5,
+        anime_containment_skip_enabled=True,
+        anime_containment_skip_threshold=0.85,
+    )
+
+    assert len(detections) == 1
+    assert detections[0].backend == "comic-text-bubble-detector"
+
+
+def test_collect_mixed_detections_uses_ctd_text_block_as_fallback() -> None:
+    runner = PipelineRunner.__new__(PipelineRunner)
+    image = Image.new("RGB", (32, 32), color=(255, 255, 255))
+
+    detections = runner._collect_mixed_detections(
+        image=image,
+        detectors=[_EmptyAnimeDetector(), _ComicTextBlockDetector()],
+        confidence=0.2,
+        iou=0.5,
+        anime_containment_skip_enabled=True,
+        anime_containment_skip_threshold=0.85,
+    )
+
+    assert len(detections) == 1
+    assert detections[0].role == "text_block"
+
+
+def test_run_raises_when_detection_produces_no_ocr_regions(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import app.pipeline.runner as runner_module
+
+    image_buffer = BytesIO()
+    Image.new("RGB", (8, 8), color=(255, 255, 255)).save(image_buffer, format="PNG")
+
+    runner = PipelineRunner.__new__(PipelineRunner)
+    runner.settings = Settings()
+    monkeypatch.setattr(runner_module, "build_detectors", lambda backends, settings: [])
+
+    with pytest.raises(DetectionError) as exc_info:
+        runner.run(image_buffer.getvalue(), TranslateRequest())
+    assert exc_info.value.message == "Detection produced no OCR regions."
 
 
 class _StageBubbleDetector:

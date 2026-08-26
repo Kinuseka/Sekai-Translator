@@ -44,9 +44,5 @@ class StyleAnalysisError(PipelineError):
     pass
 
 
-class StorageError(PipelineError):
-    pass
-
-
 class ValidationError(PipelineError):
     pass

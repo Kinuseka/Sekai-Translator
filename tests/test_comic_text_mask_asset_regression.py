@@ -35,6 +35,19 @@ def _intersection_over_union(a: np.ndarray, b: np.ndarray) -> float:
     return float(intersection) / float(union)
 
 
+def test_merge_mask_list_uses_configured_binary_threshold() -> None:
+    adapter = ComicTextFullAdapter.__new__(ComicTextFullAdapter)
+    adapter.mask_merge_binary_thresh = 40
+    pred_mask = np.zeros((7, 7), dtype=np.uint8)
+    pred_mask[2:5, 2:5] = 100
+    candidate_mask = np.zeros_like(pred_mask)
+    candidate_mask[2:5, 2:5] = 255
+
+    merged = adapter._merge_mask_list(mask_list=[(candidate_mask, 0)], pred_mask=pred_mask)
+
+    assert np.count_nonzero(merged) > 0
+
+
 def _box_iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
     ax1, ay1, ax2, ay2 = a
     bx1, by1, bx2, by2 = b
